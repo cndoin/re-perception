@@ -455,6 +455,23 @@ def t_jar_synthetic():
 
 
 def t_pyc_real():
+    """本机编出的 pyc：版本号必须来自实测，verified 必须是**表里的真值**。
+
+    【已修 bug】这里原来断言 `version_verified_locally is True`，等于要求
+    「跑测试的解释器必须正好落在实测过的版本里」。PYC_MAGIC 只对 3.10/3.13/
+    3.14 标 True，于是本机 3.12 必挂，而 GitHub Actions 恰好跑 3.13 ——
+    CI 全绿，缺陷只在本机可见。
+
+    verified 是**关于魔数表**的事实，不是关于跑测试的解释器的：它回答
+    「这个版本的 magic 我们真的实机比对过吗」。所以正确的断言是查真值表：
+      * 报告版本 == 当前解释器版本（这条不变，它才是本用例真正要守的）；
+      * verified == PYC_MAGIC[当前魔数] 里的那一列，
+        即「在实测清单里 → True，不在 → False」。
+    后者两边都能失败：本该 True 却报 False 是丢了实测锚点，本该 False 却
+    报 True 是**对外谎称已验证** —— 后者更严重，同样要拦。
+    """
+    import lib_formats as FT
+
     p = mk_pyc()
     code, data, raw = jrun([str(CLI), "identify", str(p)])
     if code != 0:
@@ -465,9 +482,45 @@ def t_pyc_real():
     want = f"{sys.version_info.major}.{sys.version_info.minor}"
     if d.get("python_version") != want:
         return False, f"版本 {d.get('python_version')} != {want}"
-    if d.get("version_verified_locally") is not True:
-        return False, "本机实测版本号应标记为已验证"
-    return True, f"python_version={d.get('python_version')} magic={d.get('magic_conventional')}"
+
+    # 真值表查表：不看「必须是 True」，看「必须等于表里那一格」。
+    conv = d.get("magic_conventional")
+    table = FT.PYC_MAGIC.get(conv, (None, False))
+    want_verified = table[1]
+    got_verified = d.get("version_verified_locally")
+    if got_verified is not want_verified:
+        if want_verified:
+            return False, (f"魔数 {conv}（python {want}）在实测清单里，"
+                           f"却报了 version_verified_locally={got_verified}："
+                           f"实测锚点丢了")
+        return False, (f"魔数 {conv}（python {want}）不在实测清单里，"
+                       f"却报了 version_verified_locally={got_verified}："
+                       f"对外谎称已验证")
+
+    # 说明文案必须与表同步：标了推定就必须给出提示，且提示里点名的实测
+    # 版本集合要跟 PYC_VERIFIED_VERSIONS 一致（防止文案再次手写漂移）。
+    note = d.get("note")
+    if got_verified:
+        if note is not None:
+            return False, f"已验证却仍带推定提示：{note}"
+    else:
+        if not note:
+            return False, "未实测却没有推定说明，调用方无从区分"
+        if note != FT.PYC_UNVERIFIED_NOTE:
+            return False, (f"推定说明与常量不一致：{note!r} != "
+                           f"{FT.PYC_UNVERIFIED_NOTE!r}")
+    # 上一条只在「当前解释器未实测」时走到；CI 跑的是 3.13（表中标 True），
+    # 于是文案的内容在 CI 上永远不会被检查。这里直接对常量本身断言一次，
+    # 让两个平台都覆盖到「文案点名的版本集合 == 表里 verified 的集合」。
+    for ver, verified in FT.PYC_MAGIC.values():
+        if verified and ver not in FT.PYC_UNVERIFIED_NOTE:
+            return False, (f"推定说明漏掉了实测版本 {ver}："
+                           f"{FT.PYC_UNVERIFIED_NOTE}")
+    if not FT.PYC_VERIFIED_VERSIONS:
+        return False, "实测版本清单为空，说明文案会退化成自相矛盾的句子"
+
+    return True, (f"python_version={d.get('python_version')} "
+                  f"magic={conv} verified={got_verified}（表值一致）")
 
 
 def t_wasm_synthetic():

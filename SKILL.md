@@ -316,7 +316,7 @@ capa 风格的规则库折算成"这样本能做什么"，并直接给出 ATT&CK
 | Mach-O / Fat | 多架构切片、Load Commands、依赖库、rpath、符号、cryptid、UUID、代码签名、chained fixups |
 | DEX | 版本、字符串池、类型/类描述符 |
 | ZIP / APK / JAR | 条目清单、subtype 判定、**加固厂商特征库**、ABI、Manifest 字符串池（权限）、JAR 的 Main-Class |
-| pyc | Python 版本推定（3.13/3.14 为**本机实测值**，其余标注为参考值） |
+| pyc | Python 版本推定（3.10/3.13/3.14 为**本机实测值**，其余标注为参考值） |
 | WASM | 段表、导入表、导出表 |
 | SQLite | 页大小/页数、**schema（表/索引/视图/触发器）+ 行数** |
 | Java class | 版本号、常量池计数 |
@@ -343,8 +343,11 @@ capa 风格的规则库折算成"这样本能做什么"，并直接给出 ATT&CK
 
 - `utf16le` 只提取 UTF-16 中的 **ASCII** 字符（与 GNU `strings -e l` 一致）。
   中文 UTF-16 串需显式 `--encoding ascii,utf16le,utf16cjk`，**该模式在随机数据上有明显误报**。
-- pyc 版本：仅 3.13 / 3.14 为本机实测锚点，其余取自公开魔数表，JSON 里用
+- pyc 版本：实测锚点是 3.10 / 3.13 / 3.14（清单由 `lib_formats.PYC_MAGIC` 派生，
+  见 `PYC_VERIFIED_VERSIONS`），其余取自公开魔数表，JSON 里用
   `version_verified_locally` 区分，输出时不要说成「已验证」。
+  **注意这是「魔数表这一格可不可信」，与「当前解释器是什么版本」无关**：
+  在 3.12 上跑出来的 pyc 照样报 False，那是诚实答案，不是故障。
 - PEB 偏移、脱壳在中国的法律定性、Mach-O chained fixups 细节等**存在版本/解释分歧**，
   见 `references/legal.md` 与 `references/workflow.md` 的标注。
 - 脚本**不做**：反编译（伪代码）、脱壳、动态调试、协议解码语义还原 —— 这些交给外部工具 + AI 判断。

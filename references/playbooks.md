@@ -226,7 +226,7 @@ frida-dexdump -U -f <pkg>
 
 ### pyc
 - **版本不匹配是反编译失败的第一大原因**
-- `re.py info x.pyc` 直接给出推定版本（本机已实测验证 3.13/3.14 的 magic）
+- `re.py info x.pyc` 直接给出推定版本（本机已实测验证 3.10/3.13/3.14 的 magic）
 - 工具：`pycdc`（支持面最广）、`uncompyle6`（≤3.8）、`xdis` + 手工读字节码兜底
 
 ### PyInstaller 打包
