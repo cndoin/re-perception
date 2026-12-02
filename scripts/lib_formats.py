@@ -185,6 +185,10 @@ MAGICS: list[dict] = [
 
 # pyc 魔数表：key 为「惯例编号」（raw magic & 0xFFFF）
 # 标注 verified=True 的为本机实测确认，其余为公开资料参考值。
+#
+# verified 是**关于这张表的**事实（这个版本的 magic 我们真的实机比对过），
+# 不是「当前跑代码的解释器是什么版本」的判定。3.12 标 False 是正确的：本机
+# 的 3.12 只是走了公开魔数表，没人做过实测比对，不能对外说成「已验证」。
 PYC_MAGIC: dict[int, tuple] = {
     62211: ("2.7", False),
     3394:  ("3.7", False),
@@ -192,10 +196,21 @@ PYC_MAGIC: dict[int, tuple] = {
     3425:  ("3.9", False),
     3439:  ("3.10", True),   # GitHub Actions 实机验证
     3495:  ("3.11", False),
-    3531:  ("3.12", False),
+    3531:  ("3.12", False),  # 未实测：仅取自公开魔数表
     3571:  ("3.13", True),   # 已实测
     3627:  ("3.14", True),   # 已实测
 }
+
+# 「本机实测确认」的版本清单，**从表里派生**而不是手写。
+# 手写过一次「仅 3.13/3.14」，与表里已有的 3.10 当场漂移；派生存取后，
+# 往 PYC_MAGIC 加/删 verified 版本，提示文案自动跟着变。
+PYC_VERIFIED_VERSIONS: tuple = tuple(
+    ver for ver, verified in PYC_MAGIC.values() if verified
+)
+
+# parse_pyc 的「推定值」说明文案。版本清单来自上表，不手写。
+PYC_UNVERIFIED_NOTE = ("版本为推定值：本机仅实测确认 %s，其余取自公开魔数表"
+                       % " / ".join(PYC_VERIFIED_VERSIONS))
 
 # PE Machine 类型
 PE_MACHINE = {
@@ -1786,7 +1801,7 @@ def parse_pyc(r: Reader) -> dict:
             "header_layout": "3.7+ (16 字节)",
             "hash_based": hash_based, "checked_hash": checked_hash,
             "source_mtime": mtime, "source_size": src_size, "source_hash": src_hash,
-            "note": ("版本为推定值：本机仅实测确认 3.13/3.14，其余取自公开魔数表"
+            "note": (PYC_UNVERIFIED_NOTE
                      if ver and not verified else (None if ver else
                      f"未知魔数 {conv}，可能不是 pyc 或来自未收录的 Python 版本")),
         })
