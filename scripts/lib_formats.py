@@ -199,6 +199,9 @@ PYC_MAGIC: dict[int, tuple] = {
     3531:  ("3.12", False),  # 未实测：仅取自公开魔数表
     3571:  ("3.13", True),   # 已实测
     3627:  ("3.14", True),   # 已实测
+    # 3666 取自本机 Python 3.15.2 写出的 .pyc，与 importlib.util.MAGIC_NUMBER 一致；
+    # 但那是同一个解释器写的文件，不构成独立实机比对，故 verified 记 False。
+    3666:  ("3.15", False),
 }
 
 # 「本机实测确认」的版本清单，**从表里派生**而不是手写。
