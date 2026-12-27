@@ -164,7 +164,7 @@ capabilities) and **5 orchestration/state commands** (`require` `flow` `case`
 | `layout` | Binary layout + static mitigations (ELF program headers / PE DllCharacteristics) |
 | `peres` | PE resource tree (type / name / language) |
 | `archs` | Mach-O / universal-binary architecture list |
-| `plist` | Apple plist parsing (XML / binary) |
+| `plist` | Apple plist parsing (UTF-8 / UTF-16 XML, binary; 64 MiB limit; non-finite reals tagged in JSON previews) |
 | `dotnet` | .NET managed-assembly metadata (CLR header, metadata streams, assembly name) |
 | `goinfo` | Go binary buildinfo (compiler version, modules, build settings) |
 | `evm` | EVM bytecode dispatch selector table |

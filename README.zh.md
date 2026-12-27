@@ -125,7 +125,7 @@ AI 调用时一律加 `--json`；退出码 `0/2/3/4` 分别代表成功/用法�
 | `layout` | 二进制布局 + 静态缓解（ELF program headers / PE DllCharacteristics） |
 | `peres` | PE 资源树（类型/名字/语言） |
 | `archs` | Mach-O / 胖二进制架构清单 |
-| `plist` | Apple plist 解析（XML/二进制） |
+| `plist` | Apple plist 解析（UTF-8/UTF-16 XML、二进制；64 MiB 限读；JSON 预览标记非有限实数） |
 | `dotnet` | .NET 托管程序集元数据（CLR 头、元数据流、程序集名） |
 | `goinfo` | Go 二进制 buildinfo（编译器版本、模块、构建设置） |
 | `evm` | EVM 字节码 dispatch selector 表 |

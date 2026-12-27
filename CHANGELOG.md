@@ -3,6 +3,15 @@
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [Unreleased]
+
+### 修复
+
+- `plist` 检查器使用标准库识别 UTF-8/UTF-16 XML 与二进制 plist，并核验 XML 根元素；
+  其他 XML 文档和没有根值的 XML plist 不再误报成功。超过 64 MiB 时明确拒绝完整解析，
+  不将截断前缀冒充完整结论。预览中的非有限实数以
+  `{"nonfinite_real": "NaN"}`（或 `Infinity` / `-Infinity`）标记，确保输出为标准 JSON。
+
 ## [1.10.0] — 2026-10-15
 
 ### 新增
