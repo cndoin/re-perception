@@ -21,9 +21,12 @@
 
 from __future__ import annotations
 
+import io
+import math
 import plistlib
 import re
 import struct
+import xml.etree.ElementTree as ET
 
 import lib_formats as F
 
@@ -374,23 +377,36 @@ def inspect_archs(path):
 
 # ---------------------------------------------------------------- plist
 
+MAX_PLIST_SIZE = 64 * 1024 * 1024
+
+
 def inspect_plist(path):
     """Apple plist（XML 或二进制），对应 REA ``inspect-plist``。"""
     try:
         with open(path, "rb") as f:
-            raw = f.read(0x4000000)
+            raw = f.read(MAX_PLIST_SIZE + 1)
     except Exception as ex:  # noqa: BLE001
         return _bad("读取失败: %s" % ex)
-    if raw[:6] == b"bplist":
-        kind = "binary"
-    elif raw[:5] == b"<?xml" or b"<plist" in raw[:256]:
+    if len(raw) > MAX_PLIST_SIZE:
+        # 不将可解析的 XML 前缀冒充完整文件：上限之后仍可能有无效内容。
+        return _bad("plist 文件超过读取上限 %d 字节，未完整解析" % MAX_PLIST_SIZE)
+    kind = "binary" if raw.startswith(b"bplist") else None
+    if kind is None and (raw.startswith((b"<?xml", b"\xef\xbb\xbf", b"\xff\xfe", b"\xfe\xff"))
+                         or b"<plist" in raw[:256]):
         kind = "xml"
-    else:
-        return _bad("不是 plist（缺少 bplist / <plist> 头）")
     try:
+        # 由标准库识别格式（包括 UTF-16 BOM），不先用 ASCII 前缀拒绝有效输入。
         obj = plistlib.loads(raw)
+        if kind != "binary":
+            # plistlib 的 XML parser 宽松接受非 plist 根元素；在成功解析后
+            # 再读取首个 XML 元素即可核验根，不必构建整棵 XML 树。
+            kind = "xml"
+            with io.BytesIO(raw) as source:
+                _, root = next(ET.iterparse(source, events=("start",)))
+            if root.tag != "plist" or obj is None:
+                return _bad("不是有效 plist（缺少 plist 根元素或根值）", kind=kind)
     except Exception as ex:  # noqa: BLE001
-        return _bad("plist 解析失败: %s" % ex, kind=kind)
+        return _bad("plist 解析失败: %s" % ex, **({"kind": kind} if kind else {}))
     keys = list(obj.keys()) if isinstance(obj, dict) else []
     return _ok(kind=kind, root_type=type(obj).__name__, top_keys=keys[:64],
                top_key_count=len(keys),
@@ -406,6 +422,10 @@ def _jsonable_preview(obj, depth=0):
                 for k, v in list(obj.items())[:32]}
     if isinstance(obj, list):
         return [_jsonable_preview(v, depth + 1) for v in obj[:32]]
+    if isinstance(obj, float) and not math.isfinite(obj):
+        # plist 实数支持非有限值，但 JSON 不支持裸 NaN / Infinity。
+        # 用明确的预览标记保留其含义，并区别于原始字符串。
+        return {"nonfinite_real": "NaN" if math.isnan(obj) else ("Infinity" if obj > 0 else "-Infinity")}
     if isinstance(obj, (str, int, float, bool)) or obj is None:
         return obj if not isinstance(obj, str) or len(obj) <= 256 else obj[:256] + "…"
     return repr(obj)[:256]

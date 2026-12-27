@@ -4809,6 +4809,88 @@ def t_inspect_archs_and_plist():
     return True, "fat 双架构 + plist 顶层键正确"
 
 
+def t_plist_document_contract():
+    """普通配置 plist 的编码、根元素与机器可读 JSON 契约。"""
+    import plistlib
+
+    def reject_nonfinite(token):
+        raise ValueError("非标准 JSON 数值: " + token)
+
+    value = {"名称": "画面", "enabled": True, "gain": 1.5}
+    xml = plistlib.dumps(value)
+    xml16 = xml.decode("utf-8").replace('encoding="UTF-8"', 'encoding="UTF-16"')
+    samples = [
+        ("utf8", xml, "xml"),
+        ("utf8-bom", b"\xef\xbb\xbf" + xml, "xml"),
+        ("utf16-le", b"\xff\xfe" + xml16.encode("utf-16-le"), "xml"),
+        ("utf16-be", b"\xfe\xff" + xml16.encode("utf-16-be"), "xml"),
+        ("binary", plistlib.dumps(value, fmt=plistlib.FMT_BINARY), "binary"),
+    ]
+    failures = []
+    for name, raw, kind in samples:
+        p = w("plist_" + name + ".plist", raw)
+        code, out, err = run([CLI, "plist", p, "--json"])
+        try:
+            d = json.loads(out, parse_constant=reject_nonfinite)
+        except ValueError as exc:
+            failures.append(name + ": " + str(exc))
+            continue
+        if code != 0 or not d.get("ok") or d.get("kind") != kind or d.get("preview") != value:
+            failures.append(name + ": " + str(d)[:160])
+
+    for name, raw in [
+        ("other-root", b'<?xml version="1.0"?><root><string>hello</string></root>'),
+        ("other-empty-root", b'<?xml version="1.0"?><root/>'),
+        ("empty-plist", b'<?xml version="1.0"?><plist version="1.0"/>'),
+        ("truncated", xml[:-10]),
+        ("empty-file", b""),
+    ]:
+        p = w("plist_" + name + ".plist", raw)
+        code, d, out = jrun([CLI, "plist", p])
+        if code != 3 or (d or {}).get("ok") is not False:
+            failures.append(name + ": " + str(d)[:160])
+
+    special = {"values": [float("nan"), float("inf"), float("-inf"), 2.5]}
+    expected = {"values": [
+        {"nonfinite_real": "NaN"}, {"nonfinite_real": "Infinity"},
+        {"nonfinite_real": "-Infinity"}, 2.5,
+    ]}
+    for fmt in (plistlib.FMT_XML, plistlib.FMT_BINARY):
+        p = w("plist_special_" + fmt.name + ".plist", plistlib.dumps(special, fmt=fmt))
+        code, out, err = run([CLI, "plist", p, "--json"])
+        try:
+            d = json.loads(out, parse_constant=reject_nonfinite)
+        except ValueError as exc:
+            failures.append(fmt.name + ": " + str(exc))
+            continue
+        if code != 0 or d.get("ok") is not True or d.get("preview") != expected:
+            failures.append(fmt.name + ": " + str(d)[:160])
+
+    if failures:
+        return False, "; ".join(failures)
+    return True, "5 种编码/格式 + 5 个无效文档 + 两种非有限数值预览，严格 JSON 通过"
+
+
+def t_plist_read_limit():
+    """小型合成夹具验证限读不能假装完整解析。"""
+    import lib_inspect as IP
+    import plistlib
+    from unittest.mock import patch
+
+    raw = plistlib.dumps({"message": "synthetic"})
+    p = w("plist_limit.plist", raw + b" " * 32)
+    with patch.object(IP, "MAX_PLIST_SIZE", len(raw), create=True):
+        d = IP.inspect_plist(str(p))
+    if d.get("ok") is not False or "上限" not in d.get("reason", ""):
+        return False, "超过限读仍报完整成功: %s" % d
+    p = w("plist_exact_limit.plist", raw)
+    with patch.object(IP, "MAX_PLIST_SIZE", len(raw), create=True):
+        d = IP.inspect_plist(str(p))
+    if d.get("ok") is not True:
+        return False, "恰好上限应成功: %s" % d
+    return True, "超过限读明确失败，恰好限读边界保持有效"
+
+
 def t_inspect_evm_and_demangle():
     """EVM selector 表 + 符号还原（C++/Swift/Rust）。"""
     import lib_inspect as IP
@@ -6646,6 +6728,8 @@ def main():
         ("契约：缺失覆盖守卫 + 阶段 fail-closed", t_contracts_absent_and_stage),
         ("检查器：布局缓解 + 优雅降级", t_inspect_layout_mitigations),
         ("检查器：Mach-O 架构 + plist", t_inspect_archs_and_plist),
+        ("检查器：plist 文档与 JSON 契约", t_plist_document_contract),
+        ("检查器：plist 限读边界", t_plist_read_limit),
         ("检查器：EVM selector + demangle", t_inspect_evm_and_demangle),
         ("检查器：.NET 非托管如实降级", t_inspect_dotnet_graceful),
         ("bundle：往返 + 篡改拒收", t_bundle_export_import_tamper),
