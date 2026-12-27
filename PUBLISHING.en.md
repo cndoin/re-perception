@@ -14,7 +14,7 @@ Confirm all of the following before publishing:
 cd scripts
 
 python re.py --version          # should print 1.8.0
-python selftest.py              # 146/146 green
+python selftest.py              # 148/148 green
 python _dev/_lint.py            # zero findings in production files
 python _dev/_undefined.py       # zero problems
 python _dev/_e2e.py             # 82/82
@@ -200,7 +200,7 @@ permanently red; the workflow file says so in a comment).
 
    - MSVC demangling measured at 99.89% agreement across **61,248 real exported
      symbols from system DLLs**;
-   - **146 self-test cases + 76 end-to-end checks**, where every regression case
+   - **148 self-test cases + 76 end-to-end checks**, where every regression case
      was reverse-validated (withdrawing the fix must make it fail).
 
 ---
